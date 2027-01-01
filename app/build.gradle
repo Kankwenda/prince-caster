@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.prince.caster'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.prince.caster'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // Signature fixe : les mises a jour s'installent sans desinstaller.
+    signingConfigs {
+        debug {
+            storeFile rootProject.file('prince.keystore')
+            storePassword 'android'
+            keyAlias 'prince'
+            keyPassword 'android'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint { abortOnError false }
+}

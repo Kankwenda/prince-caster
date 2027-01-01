@@ -1,0 +1,30 @@
+name: Compiler Prince Caster PC
+
+on:
+  push:
+    paths:
+      - prince_caster_pc.py
+      - .github/workflows/build-pc.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install pillow pyinstaller
+
+      - run: pyinstaller --onefile --noconsole --name PrinceCasterPC prince_caster_pc.py
+
+      - name: Publier le .exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "pc-v1.${{ github.run_number }}" dist/PrinceCasterPC.exe --title "Prince Caster PC ${{ github.run_number }}" --notes "Programme Windows"

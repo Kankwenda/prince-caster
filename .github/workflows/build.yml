@@ -1,0 +1,42 @@
+name: Compiler Prince Caster
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decompresser le zip
+        run: if [ -f PrinceCaster.zip ]; then unzip -o PrinceCaster.zip; fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compiler
+        run: |
+          DIR=$(dirname "$(find . -name settings.gradle | head -n 1)")
+          gradle -p "$DIR" assembleDebug --no-daemon
+          cp "$DIR/app/build/outputs/apk/debug/app-debug.apk" prince-caster.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prince-caster
+          path: prince-caster.apk
+
+      - name: Publier l'APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.${{ github.run_number }}" prince-caster.apk --title "Prince Caster ${{ github.run_number }}" --notes "APK pret a installer"

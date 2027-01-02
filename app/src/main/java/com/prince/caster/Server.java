@@ -21,6 +21,7 @@ final class Server {
     interface Listener {
         void onNewViewer();
         void onNeedKeyFrame();
+        void onCommand(byte type, byte[] data);
     }
 
     private static final int MAX_QUEUE = 90;
@@ -130,12 +131,31 @@ final class Server {
                 clients.add(c);
             }
             listener.onNewViewer();
+            s.setSoTimeout(0);
+            new Thread(() -> readCommands(c, in)).start();
             c.writeLoop();
         } catch (Exception e) {
             try {
                 s.close();
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    /** Commandes envoyees par le PC. */
+    private void readCommands(Client c, DataInputStream in) {
+        try {
+            while (running) {
+                byte type = in.readByte();
+                int len = in.readInt();
+                if (len < 0 || len > 4096) break;
+                byte[] data = new byte[len];
+                in.readFully(data);
+                listener.onCommand(type, data);
+            }
+        } catch (IOException ignored) {
+        } finally {
+            c.close();
         }
     }
 

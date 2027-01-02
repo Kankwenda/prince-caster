@@ -39,6 +39,9 @@ public class ShareService extends Service {
     static volatile boolean running;
     static volatile int viewers;
     static volatile String error;
+    static volatile boolean allowControl;
+    private volatile int videoW;
+    private volatile int videoH;
 
     static final String STOP = "com.prince.caster.STOP";
 
@@ -93,6 +96,13 @@ public class ShareService extends Service {
                 @Override
                 public void onNeedKeyFrame() {
                     needKeyFrame = true;
+                }
+
+                @Override
+                public void onCommand(byte type, byte[] data) {
+                    if (!allowControl) return;
+                    DisplayMetrics m = metrics();
+                    ControlService.run(type, data, videoW, videoH, m.widthPixels, m.heightPixels);
                 }
             });
             server.start();
@@ -222,6 +232,8 @@ public class ShareService extends Service {
                     maxEdge = maxEdge * 3 / 4;
                     continue;
                 }
+                videoW = w;
+                videoH = h;
                 surface = codec.createInputSurface();
                 codec.start();
                 if (display == null) {
@@ -329,6 +341,7 @@ public class ShareService extends Service {
     public void onDestroy() {
         active = false;
         running = false;
+        allowControl = false;
         viewers = 0;
         if (displayListener != null) {
             getSystemService(DisplayManager.class).unregisterDisplayListener(displayListener);

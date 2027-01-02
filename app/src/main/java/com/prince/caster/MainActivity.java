@@ -19,6 +19,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -156,6 +157,20 @@ public class MainActivity extends Activity {
         }
         quality.check(101);
         root.addView(quality);
+        CheckBox control = new CheckBox(this);
+        control.setText("Autoriser le contrôle depuis le PC");
+        control.setTextColor(Color.WHITE);
+        control.setChecked(ShareService.allowControl);
+        control.setOnCheckedChangeListener((v, on) -> {
+            ShareService.allowControl = on;
+            if (on && ControlService.instance == null) {
+                Toast.makeText(this, "Activez aussi « Prince Caster - contrôle » dans Accessibilité",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        root.addView(control, params());
+        button("Réglages d'accessibilité", false,
+                v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         shareButton = button("", true, v -> toggleShare());
         button("Retour", false, v -> showHome());
         updateShare();
@@ -168,6 +183,11 @@ public class MainActivity extends Activity {
         String msg = wifiName() + "\nAdresse IP : "
                 + (ips.isEmpty() ? "aucune (activez Wi-Fi ou hotspot)" : String.join(", ", ips));
         if (on) msg += "\n● En direct : " + ShareService.viewers + " téléphone(s) connecté(s)";
+        if (ShareService.allowControl) {
+            msg += ControlService.instance == null
+                    ? "\n⚠ Contrôle : à activer dans Accessibilité"
+                    : "\n⚠ Contrôle à distance AUTORISÉ";
+        }
         if (ShareService.error != null) msg += "\n" + ShareService.error;
         status.setText(msg);
     }

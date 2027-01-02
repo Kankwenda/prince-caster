@@ -189,6 +189,7 @@ PHONE_PORT, BEACON_PORT = 47800, 47801
 MAGIC = 0x50435354
 BEACON = b"PRINCECASTER|"
 CONFIG, KEY, DELTA, AUDIO = 1, 2, 3, 4
+TOUCH, BUTTON, TEXT, ERASE, ENTER = 10, 11, 12, 13, 14
 SAMPLE_RATE = 32000  # son PCM 16 bits mono, comme dans l'APK
 
 
@@ -264,6 +265,7 @@ class Receiver:
         self.message = "Connexion..."
         self.running = True
         self.sock = None
+        self.ready = False
         threading.Thread(target=self.run, daemon=True).start()
 
     def close(self):
@@ -274,6 +276,17 @@ class Receiver:
             except OSError:
                 pass
             self.sock.close()
+
+    def command(self, kind, payload=b""):
+        if not self.ready:
+            return
+        try:
+            self.sock.sendall(struct.pack(">Bi", kind, len(payload)) + payload)
+        except OSError:
+            self.ready = False
+
+    def touch(self, x1, y1, x2, y2, ms):
+        self.command(TOUCH, struct.pack(">ffffi", x1, y1, x2, y2, int(ms)))
 
     def run(self):
         self.sound = self.new_sound()
@@ -292,6 +305,7 @@ class Receiver:
                 return
             except Exception:
                 self.message = "Connexion perdue, nouvel essai..."
+            self.ready = False
             if self.running:
                 time.sleep(1.5)
 
@@ -305,6 +319,7 @@ class Receiver:
                 self.message = "Code PIN refuse"
                 self.running = False
                 return
+            self.ready = True
             self.message = "En attente de l'image..."
             decode, header = None, b""
             while self.running:
@@ -356,7 +371,12 @@ def open_receiver(win, phones):
     tk.Entry(bar, textvariable=pin, width=18).grid(row=1, column=1, padx=6, pady=3)
     found = tk.Frame(top, bg=bg)
     found.pack(fill="x")
-    screen = tk.Label(top, text="En attente", fg="white", bg="black", compound="center")
+    keys = tk.Frame(top, bg=bg)
+    keys.pack(fill="x", side="bottom")
+    for number, name in enumerate(("Retour", "Accueil", "Applications")):
+        tk.Button(keys, text=name, command=lambda n=number: send(BUTTON, bytes([n]))).pack(
+            side="left", expand=True, fill="x", padx=4, pady=6)
+    screen = tk.Label(top, text="En attente", fg="white", bg="black", compound="center", takefocus=True)
     screen.pack(fill="both", expand=True)
     current = {"receiver": None, "shown": None, "list": None}
 
@@ -367,6 +387,58 @@ def open_receiver(win, phones):
             current["receiver"] = Receiver(ip.get().strip(), pin.get().strip())
 
     tk.Button(bar, text="Se connecter", bg=gold, fg=bg, command=connect).grid(row=0, column=2, rowspan=2)
+
+    def send(kind, payload=b""):
+        if current["receiver"]:
+            current["receiver"].command(kind, payload)
+
+    def position(event, inside=True):
+        """Position de la souris dans l'image, de 0 a 1."""
+        photo = getattr(screen, "photo", None)
+        if not photo:
+            return None
+        x = (event.x - (screen.winfo_width() - photo.width()) / 2) / photo.width()
+        y = (event.y - (screen.winfo_height() - photo.height()) / 2) / photo.height()
+        if inside and not (0 <= x <= 1 and 0 <= y <= 1):
+            return None
+        return min(max(x, 0), 1), min(max(y, 0), 1)
+
+    press = {}
+
+    def down(event):
+        screen.focus_set()
+        press["start"] = (position(event), time.time())
+
+    def up(event):
+        start, when = press.pop("start", (None, 0))
+        end = position(event, inside=False)
+        if not start or not end or not current["receiver"]:
+            return
+        if abs(end[0] - start[0]) < 0.015 and abs(end[1] - start[1]) < 0.015:
+            end = start  # appui simple, ou long si la souris reste enfoncee
+        current["receiver"].touch(*start, *end, (time.time() - when) * 1000)
+
+    def wheel(event):
+        point = position(event)
+        if point and current["receiver"]:
+            step = 0.2 if event.delta > 0 else -0.2
+            current["receiver"].touch(*point, point[0], min(max(point[1] + step, 0), 1), 200)
+
+    def key(event):
+        if event.keysym == "BackSpace":
+            send(ERASE)
+        elif event.keysym == "Return":
+            send(ENTER)
+        elif event.keysym == "Escape":
+            send(BUTTON, bytes([0]))
+        elif event.char and event.char.isprintable():
+            send(TEXT, event.char.encode())
+
+    screen.bind("<ButtonPress-1>", down)
+    screen.bind("<ButtonRelease-1>", up)
+    screen.bind("<Button-3>", lambda e: send(BUTTON, bytes([0])))
+    screen.bind("<MouseWheel>", wheel)
+    screen.bind("<Key>", key)
 
     def show():
         if not top.winfo_exists():

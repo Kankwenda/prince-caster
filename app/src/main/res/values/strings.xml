@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_desc">Permet de toucher et d\'ecrire sur ce telephone depuis un PC connecte avec le code PIN, uniquement pendant un partage ou vous avez coche \"Autoriser le controle\".</string>
+</resources>

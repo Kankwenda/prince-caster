@@ -20,11 +20,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - run: pip install pillow pyinstaller
+      - run: pip install pillow pyinstaller av sounddevice
 
-      - run: pyinstaller --onefile --noconsole --name PrinceCasterPC prince_caster_pc.py
+      - run: pyinstaller --onefile --noconsole --collect-all av --collect-all sounddevice --collect-all _sounddevice_data --name PrinceCasterPC prince_caster_pc.py
 
       - name: Publier le .exe
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release create "pc-v1.${{ github.run_number }}" dist/PrinceCasterPC.exe --title "Prince Caster PC ${{ github.run_number }}" --notes "Programme Windows"
